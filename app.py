@@ -11,7 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from advisor import llm as advisor_llm
-from advisor.rules import evaluate, findings_to_dicts
+from advisor.rules import evaluate
 from analytics.bonds import summarize_bonds
 from analytics.income import summarize_income
 from analytics.portfolio import asset_class_mix, summarize_equities
@@ -42,12 +42,25 @@ with st.sidebar:
     bd_file = st.file_uploader("Bonds (InvSecuritiesDetailsBonds.xlsx)", type=["xlsx", "xls"])
     dv_file = st.file_uploader("Dividends (InvestorDividends.xlsx)", type=["xlsx", "xls"])
     st.divider()
-    st.subheader("AI advisor")
-    if advisor_llm.is_available():
-        st.success("ANTHROPIC_API_KEY detected.")
+    st.subheader("AI advisor (Claude)")
+    env_key_present = advisor_llm.is_available()
+    if env_key_present:
+        st.success("ANTHROPIC_API_KEY detected in environment.")
+        api_key_input = ""
     else:
-        st.info("Set ANTHROPIC_API_KEY in your env or .streamlit/secrets.toml to enable AI narrative.")
-    use_llm = st.checkbox("Generate AI narrative", value=False, disabled=not advisor_llm.is_available())
+        api_key_input = st.text_input(
+            "Anthropic API key",
+            type="password",
+            help="Or set ANTHROPIC_API_KEY in your env / .streamlit/secrets.toml. The key is used only for this session and never written to disk.",
+        )
+    model_choice = st.selectbox(
+        "Model",
+        ["claude-opus-4-7", "claude-sonnet-4-6", "claude-haiku-4-5-20251001"],
+        index=0,
+        help="Opus = most thorough. Sonnet = balanced. Haiku = fastest / cheapest.",
+    )
+    have_key = env_key_present or bool(api_key_input)
+    use_llm = st.checkbox("Generate AI narrative", value=False, disabled=not have_key)
 
 
 if not any([eq_file, bd_file, dv_file]):
@@ -196,59 +209,43 @@ with tab_adv:
             st.write(f.message)
             st.markdown(f"**Action:** {f.suggested_action}")
 
-    narrative = None
+    payload = advisor_llm.build_summary_payload(portfolio, income, bonds_sum, risk, findings)
+    cache_key = (model_choice, hash(repr(payload)))
+    cached = st.session_state.get("llm_narrative_cache")
+
+    narrative = cached["text"] if cached and cached.get("key") == cache_key else None
+
     if use_llm:
-        with st.spinner("Asking Claude for narrative advice…"):
-            summary_payload = {
-                "portfolio": {
-                    "total_market_value": portfolio.total_market_value,
-                    "total_cost_basis": portfolio.total_cost_basis,
-                    "unrealized_pnl": portfolio.unrealized_pnl,
-                    "unrealized_pnl_pct": portfolio.unrealized_pnl_pct,
-                    "n_positions": portfolio.n_positions,
-                    "hhi": portfolio.hhi,
-                    "top_positions": portfolio.top_positions,
-                    "by_sector": portfolio.by_sector.to_dict(orient="records"),
-                    "by_currency": portfolio.by_currency.to_dict(orient="records"),
-                },
-                "income": {
-                    "ttm": income.ttm,
-                    "prior_12m": income.prior_12m,
-                    "growth_pct": income.growth_pct,
-                    "dividend_yield_pct": income.dividend_yield_pct,
-                    "yield_on_cost_pct": income.yield_on_cost_pct,
-                    "current_holdings_ttm": income.current_holdings_ttm,
-                    "sold_holdings_ttm": income.sold_holdings_ttm,
-                },
-                "bonds": {
-                    "total_market_value": bonds_sum.total_market_value,
-                    "weighted_avg_coupon": bonds_sum.weighted_avg_coupon,
-                    "annual_coupon_income": bonds_sum.annual_coupon_income,
-                    "ladder": bonds_sum.maturity_ladder.to_dict(orient="records"),
-                },
-                "risk": {
-                    "single_name_max_symbol": risk.single_name_max_symbol,
-                    "single_name_max_pct": risk.single_name_max_pct,
-                    "sector_max_name": risk.sector_max_name,
-                    "sector_max_pct": risk.sector_max_pct,
-                    "currency_max_name": risk.currency_max_name,
-                    "currency_max_pct": risk.currency_max_pct,
-                    "equity_vs_bond_pct": risk.equity_vs_bond_pct,
-                },
-                "findings": findings_to_dicts(findings),
-            }
-            try:
-                narrative = advisor_llm.generate_narrative(summary_payload)
-            except Exception as exc:
-                st.error(f"LLM call failed: {exc}")
+        if narrative is None:
+            with st.spinner(f"Asking {model_choice} for narrative advice…"):
+                try:
+                    narrative = advisor_llm.generate_narrative(
+                        payload, model=model_choice, api_key=api_key_input or None
+                    )
+                    if narrative:
+                        st.session_state["llm_narrative_cache"] = {"key": cache_key, "text": narrative}
+                except Exception as exc:
+                    st.error(f"LLM call failed: {exc}")
 
         if narrative:
             st.subheader("AI advisor narrative")
             st.markdown(narrative)
+            if st.button("Regenerate"):
+                st.session_state.pop("llm_narrative_cache", None)
+                st.rerun()
 
 with tab_export:
     st.write("Download a PDF report of the analysis.")
-    pdf_bytes = build_pdf(portfolio, income, bonds_sum, risk, findings, llm_narrative=None)
+    include_narrative = st.checkbox(
+        "Include AI narrative in PDF",
+        value=bool(narrative),
+        disabled=not narrative,
+        help="Generate the narrative on the Advisor tab first.",
+    )
+    pdf_bytes = build_pdf(
+        portfolio, income, bonds_sum, risk, findings,
+        llm_narrative=narrative if include_narrative else None,
+    )
     st.download_button(
         "Download report.pdf",
         data=pdf_bytes,

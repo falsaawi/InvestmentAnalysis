@@ -40,18 +40,35 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Optional — enable the AI advisor narrative:
+### Enable the AI advisor (Claude)
 
-```bash
-export ANTHROPIC_API_KEY=sk-ant-...
-streamlit run app.py
-```
+The Advisor tab can call Claude to generate a narrative analysis with
+prioritized recommendations. Provide a key in any of these ways:
 
-Or store the key in `.streamlit/secrets.toml`:
+1. **In the sidebar** — paste the key into the "Anthropic API key" field.
+   It is held only in this session and never written to disk.
+2. **Environment variable**:
+   ```bash
+   export ANTHROPIC_API_KEY=sk-ant-...
+   streamlit run app.py
+   ```
+3. **Streamlit secrets** — `.streamlit/secrets.toml`:
+   ```toml
+   ANTHROPIC_API_KEY = "sk-ant-..."
+   ```
 
-```toml
-ANTHROPIC_API_KEY = "sk-ant-..."
-```
+Choose a model in the sidebar:
+- **`claude-opus-4-7`** — most thorough analysis (default)
+- **`claude-sonnet-4-6`** — balanced cost/quality
+- **`claude-haiku-4-5-20251001`** — fastest and cheapest
+
+The narrative is cached in the session, so toggling tabs won't re-call
+the API. Click "Regenerate" to force a fresh response. Tick "Include AI
+narrative in PDF" on the Export tab to embed it in the report.
+
+**What gets sent**: only a compact JSON summary (~3k tokens) of portfolio
+metrics, top holdings (with English names), dividend history, and
+rule-based findings. Raw broker-file rows are never transmitted.
 
 ## Tests
 
