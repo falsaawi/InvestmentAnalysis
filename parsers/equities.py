@@ -8,6 +8,7 @@ from parsers.common import (
     load_excel_with_header,
     map_columns,
 )
+from parsers import tadawul
 
 
 EQUITY_SYNONYMS = {
@@ -33,6 +34,13 @@ def parse_equities(file: FileLike) -> pd.DataFrame:
     Returns DataFrame with canonical columns from `parsers.schema.Equity`.
     Missing columns are filled with NaN.
     """
+    raw = tadawul.read_raw(file)
+    if tadawul.is_tadawul_equities(raw):
+        df = tadawul.parse_tadawul_equities(raw)
+        return _ensure_canonical(df)
+
+    if hasattr(file, "seek"):
+        file.seek(0)
     df = load_excel_with_header(file, EQUITY_SYNONYMS)
     df = map_columns(df, EQUITY_SYNONYMS)
 
@@ -70,6 +78,10 @@ def parse_equities(file: FileLike) -> pd.DataFrame:
                 df["unrealized_pnl"] / df["cost_basis"].replace(0, pd.NA) * 100
             )
 
+    return _ensure_canonical(df)
+
+
+def _ensure_canonical(df: pd.DataFrame) -> pd.DataFrame:
     canonical = [
         "symbol", "name", "isin", "quantity", "avg_cost", "market_price",
         "market_value", "cost_basis", "currency", "sector", "country",

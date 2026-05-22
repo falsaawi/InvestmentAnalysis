@@ -9,6 +9,7 @@ from parsers.common import (
     load_excel_with_header,
     map_columns,
 )
+from parsers import tadawul
 
 
 BOND_SYNONYMS = {
@@ -29,6 +30,13 @@ BOND_SYNONYMS = {
 
 def parse_bonds(file: FileLike) -> pd.DataFrame:
     """Parse a bond-holdings Excel export into a normalized DataFrame."""
+    raw = tadawul.read_raw(file)
+    if tadawul.is_tadawul_bonds(raw):
+        df = tadawul.parse_tadawul_bonds(raw)
+        return _ensure_canonical(df)
+
+    if hasattr(file, "seek"):
+        file.seek(0)
     df = load_excel_with_header(file, BOND_SYNONYMS)
     df = map_columns(df, BOND_SYNONYMS)
 
@@ -47,6 +55,10 @@ def parse_bonds(file: FileLike) -> pd.DataFrame:
         if {"quantity", "market_price"}.issubset(df.columns):
             df["market_value"] = df["quantity"] * df["market_price"] / 100.0
 
+    return _ensure_canonical(df)
+
+
+def _ensure_canonical(df: pd.DataFrame) -> pd.DataFrame:
     canonical = [
         "symbol", "name", "isin", "issuer", "quantity", "coupon_rate",
         "maturity_date", "market_price", "market_value", "cost_basis",

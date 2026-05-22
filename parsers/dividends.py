@@ -9,6 +9,7 @@ from parsers.common import (
     load_excel_with_header,
     map_columns,
 )
+from parsers import tadawul
 
 
 DIVIDEND_SYNONYMS = {
@@ -27,6 +28,13 @@ DIVIDEND_SYNONYMS = {
 
 def parse_dividends(file: FileLike) -> pd.DataFrame:
     """Parse a historical-dividends Excel export into a normalized DataFrame."""
+    raw = tadawul.read_raw(file)
+    if tadawul.is_tadawul_dividends(raw):
+        df = tadawul.parse_tadawul_dividends(raw)
+        return _ensure_canonical(df)
+
+    if hasattr(file, "seek"):
+        file.seek(0)
     df = load_excel_with_header(file, DIVIDEND_SYNONYMS)
     df = map_columns(df, DIVIDEND_SYNONYMS)
 
@@ -48,6 +56,10 @@ def parse_dividends(file: FileLike) -> pd.DataFrame:
     if "pay_date" in df.columns:
         df = df[df["pay_date"].notna()]
 
+    return _ensure_canonical(df)
+
+
+def _ensure_canonical(df: pd.DataFrame) -> pd.DataFrame:
     canonical = [
         "symbol", "name", "pay_date", "ex_date", "gross_amount", "net_amount",
         "tax_withheld", "currency", "quantity", "per_share",

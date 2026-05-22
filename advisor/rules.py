@@ -124,7 +124,7 @@ def evaluate(
                 "Add bonds in the under-represented buckets to smooth reinvestment cash flows.",
             ))
 
-    if portfolio.unrealized_pnl_pct and portfolio.unrealized_pnl_pct < -10:
+    if portfolio.has_cost_basis and portfolio.unrealized_pnl_pct and portfolio.unrealized_pnl_pct < -10:
         findings.append(Finding(
             SEVERITY_INFO, "Performance",
             f"Equity portfolio down {abs(portfolio.unrealized_pnl_pct):.1f}% on cost",

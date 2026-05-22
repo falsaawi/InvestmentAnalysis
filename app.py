@@ -89,11 +89,14 @@ tab_overview, tab_eq, tab_bd, tab_dv, tab_adv, tab_export = st.tabs(
 with tab_overview:
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Equity market value", f"{portfolio.total_market_value:,.0f}")
-    c2.metric(
-        "Unrealized P&L",
-        f"{portfolio.unrealized_pnl:,.0f}",
-        f"{portfolio.unrealized_pnl_pct:.2f}%",
-    )
+    if portfolio.has_cost_basis:
+        c2.metric(
+            "Unrealized P&L",
+            f"{portfolio.unrealized_pnl:,.0f}",
+            f"{portfolio.unrealized_pnl_pct:.2f}%",
+        )
+    else:
+        c2.metric("Unrealized P&L", "n/a", "cost basis not in file")
     c3.metric("Bond market value", f"{bonds_sum.total_market_value:,.0f}")
     c4.metric("TTM dividends", f"{income.ttm:,.0f}", f"{income.dividend_yield_pct:.2f}% yield")
 

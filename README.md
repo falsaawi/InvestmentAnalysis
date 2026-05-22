@@ -14,8 +14,14 @@ Upload these three Excel files from your broker:
 | `InvSecuritiesDetailsBonds.xlsx`      | Current bond holdings (face value, coupon, maturity)    |
 | `InvestorDividends.xlsx`              | Historical dividends across current and sold positions  |
 
-The parsers auto-detect the header row and map common column-name synonyms
-(Symbol/Ticker, Quantity/Shares, Price/Last Price, etc.) to a canonical schema.
+The parsers auto-detect the broker format:
+
+- **Saudi Tadawul / JasperReports Arabic exports** (`.xls`) — recognized by
+  Arabic column markers (e.g. `القيمة السوقية`, `أرباح`). Uses a fixed
+  column-position layout, parses DD/MM/YYYY dates, treats values as SAR.
+- **Generic English exports** — falls back to a synonym dictionary that
+  maps Symbol/Ticker, Quantity/Shares, Price/Last Price, etc. to a canonical
+  schema, with auto-detection of the header row.
 
 ## Features
 

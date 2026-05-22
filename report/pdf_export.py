@@ -55,12 +55,20 @@ def build_pdf(
     story.append(Spacer(1, 0.4 * cm))
 
     story.append(Paragraph("Portfolio Overview", styles["Heading2"]))
+    pnl_str = (
+        f"{portfolio.unrealized_pnl:,.2f} ({portfolio.unrealized_pnl_pct:.2f}%)"
+        if portfolio.has_cost_basis
+        else "n/a (cost basis not in source file)"
+    )
+    cost_str = (
+        f"{portfolio.total_cost_basis:,.2f}" if portfolio.has_cost_basis else "n/a"
+    )
     story.append(
         _kv_table(
             [
                 ["Total market value (equities)", f"{portfolio.total_market_value:,.2f}"],
-                ["Total cost basis", f"{portfolio.total_cost_basis:,.2f}"],
-                ["Unrealized P&L", f"{portfolio.unrealized_pnl:,.2f} ({portfolio.unrealized_pnl_pct:.2f}%)"],
+                ["Total cost basis", cost_str],
+                ["Unrealized P&L", pnl_str],
                 ["Number of positions", str(portfolio.n_positions)],
                 ["Concentration (HHI)", f"{portfolio.hhi:.3f}"],
             ]

@@ -12,6 +12,7 @@ class PortfolioSummary:
     total_cost_basis: float = 0.0
     unrealized_pnl: float = 0.0
     unrealized_pnl_pct: float = 0.0
+    has_cost_basis: bool = False
     n_positions: int = 0
     top_positions: List[Dict] = field(default_factory=list)
     weights: pd.DataFrame = field(default_factory=pd.DataFrame)
@@ -62,11 +63,14 @@ def summarize_equities(equities: pd.DataFrame, top_n: int = 10) -> PortfolioSumm
     df["cost_basis"] = pd.to_numeric(df["cost_basis"], errors="coerce")
 
     s.total_market_value = _sum(df["market_value"])
-    s.total_cost_basis = _sum(df["cost_basis"])
-    s.unrealized_pnl = s.total_market_value - s.total_cost_basis
-    s.unrealized_pnl_pct = (
-        (s.unrealized_pnl / s.total_cost_basis * 100) if s.total_cost_basis else 0.0
-    )
+    s.has_cost_basis = bool(df["cost_basis"].notna().any())
+    s.total_cost_basis = _sum(df["cost_basis"]) if s.has_cost_basis else 0.0
+    if s.has_cost_basis and s.total_cost_basis:
+        s.unrealized_pnl = s.total_market_value - s.total_cost_basis
+        s.unrealized_pnl_pct = s.unrealized_pnl / s.total_cost_basis * 100
+    else:
+        s.unrealized_pnl = 0.0
+        s.unrealized_pnl_pct = 0.0
     s.n_positions = int(df["symbol"].notna().sum())
 
     if s.total_market_value:
