@@ -16,6 +16,12 @@ from io import BytesIO
 
 import pandas as pd
 
+from parsers.translations import (
+    english_for_ar_name,
+    english_for_ticker,
+    english_sector,
+)
+
 
 FileLike = Union[str, bytes, BytesIO, Any]
 
@@ -117,10 +123,17 @@ def parse_tadawul_equities(raw: pd.DataFrame) -> pd.DataFrame:
         sym_s = str(sym).strip()
         if not sym_s or not sym_s.replace(".", "").isdigit():
             continue
+        code = sym_s.zfill(4)
+        name_ar = _safe_str(raw.iat[i, EQ_COL_NAME_AR])
+        sector_ar = _safe_str(raw.iat[i, EQ_COL_SECTOR_AR])
+        english = english_for_ticker(code)
+        display = english or name_ar or code
         rows.append(
             {
-                "symbol": sym_s.zfill(4),
-                "name": _safe_str(raw.iat[i, EQ_COL_NAME_AR]),
+                "symbol": code,
+                "name": display,
+                "name_ar": name_ar,
+                "english_name": english,
                 "isin": None,
                 "quantity": _to_number(raw.iat[i, EQ_COL_QUANTITY]),
                 "avg_cost": None,
@@ -128,7 +141,8 @@ def parse_tadawul_equities(raw: pd.DataFrame) -> pd.DataFrame:
                 "market_value": _to_number(raw.iat[i, EQ_COL_MARKET_VALUE]),
                 "cost_basis": None,
                 "currency": "SAR",
-                "sector": _safe_str(raw.iat[i, EQ_COL_SECTOR_AR]),
+                "sector": english_sector(sector_ar) or sector_ar,
+                "sector_ar": sector_ar,
                 "country": "Saudi Arabia",
                 "unrealized_pnl": None,
                 "unrealized_pnl_pct": None,
@@ -167,16 +181,21 @@ def parse_tadawul_bonds(raw: pd.DataFrame) -> pd.DataFrame:
         sym_s = str(sym).strip()
         if not sym_s or not sym_s.replace(".", "").isdigit():
             continue
-        name = _safe_str(raw.iat[i, BD_COL_NAME_AR])
+        name_ar = _safe_str(raw.iat[i, BD_COL_NAME_AR])
+        code = sym_s.zfill(4)
+        english = _english_for_sukuk(name_ar)
+        display = english or name_ar or code
         rows.append(
             {
-                "symbol": sym_s.zfill(4),
-                "name": name,
+                "symbol": code,
+                "name": display,
+                "name_ar": name_ar,
+                "english_name": english,
                 "isin": None,
-                "issuer": name,
+                "issuer": display,
                 "quantity": _to_number(raw.iat[i, BD_COL_QUANTITY]),
                 "coupon_rate": None,
-                "maturity_date": _extract_maturity_from_name(name),
+                "maturity_date": _extract_maturity_from_name(name_ar),
                 "market_price": None,
                 "market_value": _to_number(raw.iat[i, BD_COL_FACE_VALUE]),
                 "cost_basis": None,
@@ -185,6 +204,34 @@ def parse_tadawul_bonds(raw: pd.DataFrame) -> pd.DataFrame:
             }
         )
     return pd.DataFrame(rows).reset_index(drop=True)
+
+
+_SUKUK_KEYWORDS = {
+    "صكوك": "Sukuk",
+    "راية للتمويل": "Raya Finance",
+    "بداية للتمويل": "Bidaya Finance",
+    "سينومي سنترز": "Cenomi Centers",
+    "السعودي الألماني الصحية": "Saudi German Health",
+}
+
+
+def _english_for_sukuk(name: Optional[str]) -> Optional[str]:
+    if not name:
+        return None
+    parts = []
+    used_keys = []
+    for ar, en in _SUKUK_KEYWORDS.items():
+        if ar in name:
+            parts.append(en)
+            used_keys.append(ar)
+    if not parts:
+        return None
+    import re
+    year_month = re.search(r"(20\d{2})/(1[0-2]|0?[1-9])(?!\d)", name)
+    label = " — ".join(dict.fromkeys(parts))  # de-dup, preserve order
+    if year_month:
+        label += f" {year_month.group(1)}/{int(year_month.group(2)):02d}"
+    return label
 
 
 def _extract_maturity_from_name(name: Optional[str]):
@@ -224,10 +271,16 @@ def parse_tadawul_dividends(raw: pd.DataFrame) -> pd.DataFrame:
         pay_date = _to_date(raw.iat[i, DV_COL_PAY_DATE])
         if pay_date is None:
             continue
+        name_ar = _safe_str(raw.iat[i, DV_COL_COMPANY_AR])
+        code, english = english_for_ar_name(name_ar)
+        symbol = code or name_ar
+        display = english or name_ar or code
         rows.append(
             {
-                "symbol": _safe_str(raw.iat[i, DV_COL_COMPANY_AR]),
-                "name": _safe_str(raw.iat[i, DV_COL_COMPANY_AR]),
+                "symbol": symbol,
+                "name": display,
+                "name_ar": name_ar,
+                "english_name": english,
                 "pay_date": pay_date,
                 "ex_date": _to_date(raw.iat[i, DV_COL_EX_DATE]),
                 "gross_amount": gross,

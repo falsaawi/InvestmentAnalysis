@@ -61,8 +61,9 @@ def parse_dividends(file: FileLike) -> pd.DataFrame:
 
 def _ensure_canonical(df: pd.DataFrame) -> pd.DataFrame:
     canonical = [
-        "symbol", "name", "pay_date", "ex_date", "gross_amount", "net_amount",
-        "tax_withheld", "currency", "quantity", "per_share",
+        "symbol", "name", "name_ar", "english_name", "pay_date", "ex_date",
+        "gross_amount", "net_amount", "tax_withheld", "currency",
+        "quantity", "per_share",
     ]
     for col in canonical:
         if col not in df.columns:

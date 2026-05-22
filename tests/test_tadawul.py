@@ -33,8 +33,11 @@ def test_tadawul_equities_extracts_positions():
     assert len(df) == 1
     row = df.iloc[0]
     assert row["symbol"] == "1120"
-    assert row["name"] == "الراجحي"
-    assert row["sector"] == "البنوك"
+    assert row["name_ar"] == "الراجحي"
+    assert row["english_name"] == "Al Rajhi Bank"
+    assert row["name"] == "Al Rajhi Bank"  # display prefers English
+    assert row["sector_ar"] == "البنوك"
+    assert row["sector"] == "Banks"
     assert row["quantity"] == 9615
     assert row["market_price"] == 66.6
     assert row["market_value"] == 640359.0
@@ -58,6 +61,8 @@ def test_tadawul_bonds_extracts_maturity_from_name():
     assert len(df) == 1
     row = df.iloc[0]
     assert row["symbol"] == "5023"
+    assert row["name_ar"] == "صكوك سينومي سنترز 2031/11"
+    assert "Cenomi Centers" in row["english_name"]
     assert row["quantity"] == 25000
     assert row["market_value"] == 25000.0
     assert row["maturity_date"].year == 2031
@@ -88,7 +93,10 @@ def test_tadawul_dividends_extracts_dividend_events():
     df = tadawul.parse_tadawul_dividends(raw)
     assert len(df) == 1
     row = df.iloc[0]
-    assert row["symbol"] == "اس تي سي"
+    # 'اس تي سي' is in the translation map, so symbol becomes the ticker code.
+    assert row["symbol"] == "7010"
+    assert row["name_ar"] == "اس تي سي"
+    assert row["english_name"] == "STC (Saudi Telecom)"
     assert row["gross_amount"] == 21218.45
     assert row["net_amount"] == 21218.45
     assert row["per_share"] == 0.55

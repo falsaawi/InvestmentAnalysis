@@ -66,9 +66,12 @@ for err in (eq_err, bd_err, dv_err):
 
 portfolio = summarize_equities(eq_df if eq_df is not None else pd.DataFrame())
 bonds_sum = summarize_bonds(bd_df if bd_df is not None else pd.DataFrame())
-current_symbols = (
-    set(eq_df["symbol"].dropna().astype(str).tolist()) if eq_df is not None and not eq_df.empty else set()
-)
+if eq_df is not None and not eq_df.empty:
+    current_symbols = set(eq_df["symbol"].dropna().astype(str).tolist())
+    if "name_ar" in eq_df.columns:
+        current_symbols |= set(eq_df["name_ar"].dropna().astype(str).tolist())
+else:
+    current_symbols = set()
 income = summarize_income(
     dv_df if dv_df is not None else pd.DataFrame(),
     current_symbols=current_symbols,
@@ -119,7 +122,13 @@ with tab_eq:
         st.info("Upload the equities file to see this tab.")
     else:
         st.subheader("Holdings")
-        st.dataframe(eq_df, use_container_width=True)
+        display_cols = [
+            c for c in [
+                "symbol", "name", "quantity", "market_price", "market_value",
+                "currency", "sector", "country",
+            ] if c in eq_df.columns
+        ]
+        st.dataframe(eq_df[display_cols], use_container_width=True)
         c1, c2 = st.columns(2)
         with c1:
             st.plotly_chart(
@@ -141,7 +150,13 @@ with tab_bd:
         st.info("Upload the bonds file to see this tab.")
     else:
         st.subheader("Holdings")
-        st.dataframe(bd_df, use_container_width=True)
+        display_cols = [
+            c for c in [
+                "symbol", "name", "issuer", "quantity", "coupon_rate",
+                "maturity_date", "market_value", "currency", "rating",
+            ] if c in bd_df.columns
+        ]
+        st.dataframe(bd_df[display_cols], use_container_width=True)
         c1, c2, c3 = st.columns(3)
         c1.metric("Annual coupon income", f"{bonds_sum.annual_coupon_income:,.0f}")
         c2.metric("Weighted-avg coupon", f"{bonds_sum.weighted_avg_coupon:.2f}%")

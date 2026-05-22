@@ -83,8 +83,9 @@ def parse_equities(file: FileLike) -> pd.DataFrame:
 
 def _ensure_canonical(df: pd.DataFrame) -> pd.DataFrame:
     canonical = [
-        "symbol", "name", "isin", "quantity", "avg_cost", "market_price",
-        "market_value", "cost_basis", "currency", "sector", "country",
+        "symbol", "name", "name_ar", "english_name", "isin",
+        "quantity", "avg_cost", "market_price", "market_value", "cost_basis",
+        "currency", "sector", "sector_ar", "country",
         "unrealized_pnl", "unrealized_pnl_pct",
     ]
     for col in canonical:

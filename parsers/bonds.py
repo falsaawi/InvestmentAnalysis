@@ -60,9 +60,9 @@ def parse_bonds(file: FileLike) -> pd.DataFrame:
 
 def _ensure_canonical(df: pd.DataFrame) -> pd.DataFrame:
     canonical = [
-        "symbol", "name", "isin", "issuer", "quantity", "coupon_rate",
-        "maturity_date", "market_price", "market_value", "cost_basis",
-        "currency", "rating",
+        "symbol", "name", "name_ar", "english_name", "isin", "issuer",
+        "quantity", "coupon_rate", "maturity_date", "market_price",
+        "market_value", "cost_basis", "currency", "rating",
     ]
     for col in canonical:
         if col not in df.columns:
